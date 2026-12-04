@@ -1,0 +1,30 @@
+# Local development stack.
+#   docker compose up --build   -> start (rebuild images after dependency changes)
+#   docker compose down         -> stop and remove containers
+services:
+  backend:
+    build: ./Backend
+    container_name: vulnscan-backend
+    ports:
+      - "8000:8000"
+    environment:
+      HOST: 0.0.0.0
+      PORT: 8000
+      # Must match the URL the frontend is opened at (CORS).
+      FRONTEND_ORIGIN: http://localhost:5174
+    volumes:
+      # Mount source so scan_history.sqlite3 persists in Backend/ and code edits
+      # are picked up on `docker compose restart backend`.
+      - ./Backend:/app
+
+  frontend:
+    build: ./frontend
+    container_name: vulnscan-frontend
+    ports:
+      - "5174:5173"
+    volumes:
+      - ./frontend:/app
+      # Keep the container's Linux node_modules instead of the host's.
+      - /app/node_modules
+    depends_on:
+      - backend
