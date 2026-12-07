@@ -30,6 +30,7 @@ export function validateScanConfig(config: ScanConfig): ValidationError[] {
   if (!target) {
     errors.push({ field: "target", message: "Target IP or hostname is required." });
   } else if (
+    target.toLowerCase() !== "localhost" &&
     !IPV4_PATTERN.test(target) &&
     !HOSTNAME_PATTERN.test(target) &&
     !CIDR_PATTERN.test(target)
