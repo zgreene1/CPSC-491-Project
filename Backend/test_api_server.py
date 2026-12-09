@@ -188,6 +188,25 @@ class ApiServerTests(unittest.TestCase):
             {"scans": []},
         )
 
+    def test_root_and_health_are_public_and_expose_no_scan_data(self) -> None:
+        os.environ["REQUIRE_AUTH"] = "true"
+        self.addCleanup(os.environ.pop, "REQUIRE_AUTH", None)
+
+        for path, headers in (("/api/health", {}), ("/", {"Accept": "application/json"})):
+            response = self.client.get(path, headers=headers)
+            self.assertEqual(response.status_code, 200, path)
+            body = response.get_json()
+            self.assertEqual(body["status"], "ok")
+            self.assertTrue(body["auth_required"])
+            self.assertNotIn("scans", body)
+
+        page = self.client.get("/", headers={"Accept": "text/html"})
+        self.assertEqual(page.status_code, 200)
+        self.assertIn("text/html", page.content_type)
+        self.assertIn("VulnScan backend API", page.get_data(as_text=True))
+
+        self.assertEqual(self.client.get("/api/scans").status_code, 401)
+
     # ==========================================================
     # Sprint 5 - Adreana Navarro
     # Target Validation Regression Testing
