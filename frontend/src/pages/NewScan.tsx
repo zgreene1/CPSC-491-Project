@@ -14,6 +14,7 @@ const initialConfig: ScanConfig = {
   portRange: "1-1024",
   scanType: "quick",
   scanDepth: "standard",
+  protocol: "tcp",
 };
 
 export function NewScan() {
@@ -24,6 +25,17 @@ export function NewScan() {
     null,
   );
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const includesUdp = config.protocol !== "tcp";
+
+  function updateProtocol(protocol: ScanConfig["protocol"]) {
+    setConfig((prev) => ({
+      ...prev,
+      protocol,
+      scanType: protocol !== "tcp" && prev.scanType === "full" ? "quick" : prev.scanType,
+    }));
+    setFieldErrors((prev) => ({ ...prev, scanType: "" }));
+  }
 
   function updateField<K extends keyof ScanConfig>(key: K, value: ScanConfig[K]) {
     setConfig((prev) => ({ ...prev, [key]: value }));
@@ -80,14 +92,32 @@ export function NewScan() {
               hint="A single port (443) or a range (1-65535)."
             />
 
+            <SelectField
+              label="Protocol"
+              value={config.protocol}
+              onChange={(e) => updateProtocol(e.target.value as ScanConfig["protocol"])}
+              options={[
+                { value: "tcp", label: "TCP" },
+                { value: "udp", label: "UDP" },
+                { value: "both", label: "Both" },
+              ]}
+            />
+
             <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
               <SelectField
                 label="Scan Type"
                 value={config.scanType}
-                onChange={(e) => updateField("scanType", e.target.value as ScanConfig["scanType"])}
+                onChange={(e) => {
+                  const scanType = e.target.value as ScanConfig["scanType"];
+                  if (includesUdp && scanType === "full") return;
+                  updateField("scanType", scanType);
+                  setFieldErrors((prev) => ({ ...prev, scanType: "" }));
+                }}
+                error={fieldErrors.scanType}
+                aria-describedby={includesUdp ? "udp-scan-hint" : undefined}
                 options={[
                   { value: "quick", label: "Quick — common ports only" },
-                  { value: "full", label: "Full — all ports" },
+                  { value: "full", label: "Full — all ports", disabled: includesUdp },
                   { value: "custom", label: "Custom — use port range above" },
                 ]}
               />
@@ -104,6 +134,14 @@ export function NewScan() {
               />
             </div>
 
+            {includesUdp && (
+              <p id="udp-scan-hint" className="text-xs text-ink-400">
+                Full is unavailable when UDP is included. Quick checks the 12 common UDP ports;
+                Custom uses the port range above. A deeper timeout gives slow UDP services more
+                time to answer.
+              </p>
+            )}
+
             {submitError && (
               <ErrorMessage
                 title={submitError.kind === "connection" ? "Backend unavailable" : "Scan failed to start"}
@@ -118,7 +156,11 @@ export function NewScan() {
               <Button
                 type="button"
                 variant="ghost"
-                onClick={() => setConfig(initialConfig)}
+                onClick={() => {
+                  setConfig(initialConfig);
+                  setFieldErrors({});
+                  setSubmitError(null);
+                }}
                 disabled={isSubmitting}
               >
                 Reset

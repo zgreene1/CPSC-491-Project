@@ -157,8 +157,10 @@ export const mockScans: ScanRecord[] = [
       portRange: "1-1024",
       scanType: "full",
       scanDepth: "deep",
+      protocol: "tcp",
     },
     vulnerabilities: productionWebVulns,
+    portChecks: [],
     warnings: [],
   },
   {
@@ -174,8 +176,10 @@ export const mockScans: ScanRecord[] = [
       portRange: "1-65535",
       scanType: "full",
       scanDepth: "standard",
+      protocol: "tcp",
     },
     vulnerabilities: internalApiVulns,
+    portChecks: [],
     warnings: [],
   },
   {
@@ -191,8 +195,10 @@ export const mockScans: ScanRecord[] = [
       portRange: "1-1024",
       scanType: "quick",
       scanDepth: "light",
+      protocol: "tcp",
     },
     vulnerabilities: [],
+    portChecks: [],
     warnings: [],
   },
 ];
