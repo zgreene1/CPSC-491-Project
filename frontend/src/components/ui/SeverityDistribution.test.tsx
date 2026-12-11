@@ -257,4 +257,45 @@ describe("SeverityDistribution", () => {
         expect(chart.querySelector("circle[stroke-dasharray].text-ink-300"))
             .toBeTruthy();
     });
+
+    // TC-SD-09: Verify chart accessibility labeling.
+    it("provides accessible chart labeling and textual severity information", () => {
+        render(<SeverityDistribution counts={testCounts} />);
+
+        // Verify the component has a descriptive heading.
+        expect(
+            screen.getByRole("heading", {
+            name: "Severity Distribution",
+            level: 2,
+            }),
+        ).toBeTruthy();
+
+        // Verify the chart has an accessible role and name.
+        const chart = screen.getByRole("img", {
+            name: "Severity distribution chart",
+        });
+
+        expect(chart.getAttribute("role")).toBe("img");
+        expect(chart.getAttribute("aria-label")).toBe(
+            "Severity distribution chart",
+        );
+
+        // Verify severity information is available as text.
+        const severityLabels = [
+            "Critical",
+            "High",
+            "Medium",
+            "Low",
+            "Info",
+            "Unclassified",
+        ];
+
+        severityLabels.forEach((label) => {
+            const row = screen.getByText(label).parentElement!.parentElement!;
+
+            expect(within(row).getByText(label)).toBeTruthy();
+            expect(within(row).getByText(/^\d+$/)).toBeTruthy();
+            expect(within(row).getByText(/^\d+\.\d%$/)).toBeTruthy();
+        });
+    });
 });
