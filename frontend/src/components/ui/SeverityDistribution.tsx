@@ -94,12 +94,12 @@ export function SeverityDistribution({
             </CardHeader>
 
             <CardBody>
-            <div className="flex flex-col items-center gap-6 sm:flex-row">
+            <div className="mx-auto flex max-w-3xl flex-col items-center justify-center gap-8 sm:flex-row">
 
                 {/* Severity distribution donut chart */}
                 <svg
                 viewBox="0 0 180 180"
-                className="w-44 shrink-0"
+                className="w-52 shrink-0 sm:w-60"
                 role="img"
                 aria-label="Severity distribution chart"
                 >
@@ -158,7 +158,7 @@ export function SeverityDistribution({
                 </svg>
 
                 {/* Severity legend */}
-                <div className="w-full flex-1 space-y-3">
+                <div className="w-full max-w-sm flex-1 space-y-3">
                 {segments.map((segment) => (
                     <div
                     key={segment.severity}
