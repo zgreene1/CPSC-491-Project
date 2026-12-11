@@ -191,7 +191,7 @@ export function Dashboard() {
                   )}
                 </div>
                 <span className="font-mono text-xs text-ink-500">
-                  {vuln.host}:{vuln.port}
+                  {vuln.host}:{vuln.port}/{vuln.protocol ?? "tcp"}
                 </span>
               </div>
             ))

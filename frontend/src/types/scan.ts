@@ -2,6 +2,8 @@ export type Severity = "critical" | "high" | "medium" | "low" | "info" | "unclas
 
 export type ScanType = "quick" | "full" | "custom";
 
+export type PortProtocol = "tcp" | "udp";
+
 export type ScanDepth = "light" | "standard" | "deep";
 
 export type ScanStatus = "queued" | "running" | "completed" | "failed" | "cancelled";
@@ -11,6 +13,7 @@ export interface ScanConfig {
   portRange: string;
   scanType: ScanType;
   scanDepth: ScanDepth;
+  protocol: PortProtocol | "both";
 }
 
 /**
@@ -40,6 +43,9 @@ export interface Vulnerability {
   severity: Severity;
   host: string;
   port: number;
+  /** Older demo findings default to tcp/open in the UI. */
+  protocol?: PortProtocol;
+  state?: string;
   service: string;
   cvss: number | null;
   cvssVersion?: string | null;
@@ -74,9 +80,20 @@ export interface ScanWarning {
   stage: string;
 }
 
+/** Non-open observations are port checks, not vulnerability findings. */
+export interface PortCheck {
+  host: string;
+  port: number;
+  protocol: PortProtocol;
+  state: string;
+  state_reason: string | null;
+  serviceHint: string | null;
+}
+
 export interface ScanRecord extends ScanSummary {
   config: ScanConfig;
   vulnerabilities: Vulnerability[];
+  portChecks: PortCheck[];
   /** Recoverable scan-level issues to surface, e.g. matching unavailable. Empty for demo data. */
   warnings: ScanWarning[];
 }

@@ -1,4 +1,4 @@
-import type { PotentialMatch, ScanProgressState, ScanRecord, ScanStatus, ScanWarning, Severity, Vulnerability } from "../types/scan";
+import type { PortCheck, PortProtocol, PotentialMatch, ScanConfig, ScanProgressState, ScanRecord, ScanStatus, ScanWarning, Severity, Vulnerability } from "../types/scan";
 
 /**
  * Maps the shared backend contracts (see
@@ -14,8 +14,9 @@ interface ApiPortObservation {
   host_ip: string;
   host_mac: string | null;
   port: number;
-  protocol: string;
+  protocol: PortProtocol;
   state: string;
+  state_reason?: string | null;
   service_hint: string | null;
   service: string | null;
   product: string | null;
@@ -67,7 +68,7 @@ interface ApiScannerError {
 
 export interface ApiScanResult {
   scan_id: string | null;
-  configuration: { targets: string[] };
+  configuration: { targets: string[]; protocol?: ScanConfig["protocol"] };
   state: string;
   started_at: string | null;
   completed_at: string | null;
@@ -162,7 +163,9 @@ function mapPortToVulnerability(port: ApiPortObservation, matches: PotentialMatc
     : "Open port detected. CVE matching uses a limited curated catalog.";
 
   return {
-    id: `${port.host_ip}-${port.port}`,
+    id: `${port.host_ip}-${port.port}-${port.protocol}`,
+    protocol: port.protocol,
+    state: port.state,
     cve: primaryMatch?.vulnerabilityId ?? "Not yet assessed",
     severity: primarySeverity && primarySeverity !== "none" ? primarySeverity : "unclassified",
     host: port.host_ip,
@@ -194,6 +197,17 @@ export function mapApiResultToScanRecord(result: ApiScanResult): ScanRecord {
       mapPortToVulnerability(port, matchesByPort.get(portKey(port.host_ip, port.port, port.protocol)) ?? []),
     );
 
+  const portChecks: PortCheck[] = result.ports
+    .filter((port) => port.state !== "open")
+    .map((port) => ({
+      host: port.host_ip,
+      port: port.port,
+      protocol: port.protocol,
+      state: port.state,
+      state_reason: port.state_reason ?? null,
+      serviceHint: port.service_hint ?? null,
+    }));
+
   const severityCounts = {
     critical: 0,
     high: 0,
@@ -219,8 +233,10 @@ export function mapApiResultToScanRecord(result: ApiScanResult): ScanRecord {
       portRange: "",
       scanType: "custom",
       scanDepth: "standard",
+      protocol: result.configuration.protocol ?? "tcp",
     },
     vulnerabilities,
+    portChecks,
     // Non-recoverable errors mean the whole scan failed (already reflected by
     // `status`), so only recoverable ones surface as a non-fatal warning —
     // e.g. vulnerability matching was unavailable but port results are intact.
