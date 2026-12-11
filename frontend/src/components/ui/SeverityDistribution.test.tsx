@@ -153,4 +153,50 @@ describe("SeverityDistribution", () => {
         // Verify the empty-state message does not appear.
         expect(screen.queryByText("No findings available.")).toBeNull();
     });
+
+    // TC-SD-07: Verify zero-count category visibility.
+    it("displays zero-count categories without rendering their chart segments", () => {
+        const partialCounts: Record<Severity, number> = {
+            critical: 2,
+            high: 0,
+            medium: 3,
+            low: 0,
+            info: 0,
+            unclassified: 0,
+        };
+
+        render(<SeverityDistribution counts={partialCounts} />);
+
+        const zeroCategories = [
+            "High",
+            "Low",
+            "Info",
+            "Unclassified",
+        ];
+
+        // Verify zero-count categories remain visible in the legend.
+        zeroCategories.forEach((label) => {
+            const row = screen.getByText(label).parentElement!.parentElement!;
+
+            expect(within(row).getByText("0")).toBeTruthy();
+            expect(within(row).getByText("0.0%")).toBeTruthy();
+        });
+
+        const chart = screen.getByRole("img", {
+            name: "Severity distribution chart",
+        });
+
+        // Verify one background circle and two severity segments.
+        expect(chart.querySelectorAll("circle")).toHaveLength(3);
+
+        // Verify the nonzero severity segments are present.
+        expect(chart.querySelector("circle.text-severity-critical")).toBeTruthy();
+        expect(chart.querySelector("circle.text-severity-medium")).toBeTruthy();
+
+        // Verify zero-count severity segments are not rendered.
+        expect(chart.querySelector("circle.text-severity-high")).toBeNull();
+        expect(chart.querySelector("circle.text-severity-low")).toBeNull();
+        expect(chart.querySelector("circle.text-severity-info")).toBeNull();
+        expect(chart.querySelector("circle[stroke-dasharray].text-ink-300")).toBeNull();
+    });
 });
