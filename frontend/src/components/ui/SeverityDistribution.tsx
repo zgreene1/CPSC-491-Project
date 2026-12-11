@@ -54,16 +54,25 @@ export function SeverityDistribution({
     const radius = 70;
     const circumference = 2 * Math.PI * radius;
 
-    // Track the starting position of each chart segment.
-    let offset = 0;
-
     // Calculate the size and position of each severity segment.
-    const segments = severityCategories.map((category) => {
+    const segments = severityCategories.map((category, index) => {
     const count = counts[category.severity];
 
     const percentage = total > 0 ? count / total : 0;
 
     const length = percentage * circumference;
+
+    // Count the findings in all preceding severity categories.
+    const precedingCount = severityCategories
+    .slice(0, index)
+    .reduce(
+        (sum, previous) => sum + counts[previous.severity],
+        0,
+    );
+
+    // Calculate the starting position of the segment.
+    const offset =
+    total > 0 ? (precedingCount / total) * circumference : 0;
 
     const segment = {
         ...category,
@@ -72,8 +81,6 @@ export function SeverityDistribution({
         length,
         offset,
     };
-
-    offset += length;
 
     return segment;
     });
