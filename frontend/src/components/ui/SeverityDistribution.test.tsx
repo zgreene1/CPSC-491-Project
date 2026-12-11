@@ -53,4 +53,24 @@ describe("SeverityDistribution", () => {
             expect(within(row).getByText(String(count))).toBeTruthy();
         });
     });
+
+    // TC-SD-04: Verify severity percentage calculations.
+    it("displays the correct percentage for each severity category", () => {
+        render(<SeverityDistribution counts={testCounts} />);
+
+        const expectedPercentages = [
+            { label: "Critical", percentage: "20.0%" },
+            { label: "High", percentage: "30.0%" },
+            { label: "Medium", percentage: "30.0%" },
+            { label: "Low", percentage: "10.0%" },
+            { label: "Info", percentage: "10.0%" },
+            { label: "Unclassified", percentage: "0.0%" },
+        ];
+
+        expectedPercentages.forEach(({ label, percentage }) => {
+            const row = screen.getByText(label).parentElement!.parentElement!;
+
+            expect(within(row).getByText(percentage)).toBeTruthy();
+        });
+    });
 });
