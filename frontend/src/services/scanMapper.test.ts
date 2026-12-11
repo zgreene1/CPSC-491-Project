@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { mapApiProgress, mapApiResultToScanRecord, mapLifecycleState } from "./scanMapper";
+import { mapApiProgress, mapApiResultToScanRecord, mapLifecycleState, type ApiScanResult } from "./scanMapper";
 
 describe("mapLifecycleState", () => {
   it.each([
@@ -101,7 +101,7 @@ describe("mapApiResultToScanRecord", () => {
     expect(record.severityCounts.unclassified).toBe(1);
   });
 
-  it("filters out closed/filtered ports", () => {
+  it("excludes closed/filtered ports from findings", () => {
     const record = mapApiResultToScanRecord({
       scan_id: "scan-3",
       configuration: { targets: ["127.0.0.1"] },
@@ -322,5 +322,122 @@ describe("mapApiResultToScanRecord", () => {
     });
 
     expect(record.warnings).toEqual([]);
+  });
+});
+
+
+type Observation = ApiScanResult["ports"][number];
+
+function observation(overrides: Partial<Observation> = {}): Observation {
+  return {
+    host_ip: "127.0.0.1",
+    host_mac: null,
+    port: 53,
+    protocol: "udp",
+    state: "open",
+    state_reason: "udp_response",
+    service_hint: "domain",
+    service: null,
+    product: null,
+    version: null,
+    banner: null,
+    confidence: null,
+    observed_at: null,
+    ...overrides,
+  };
+}
+
+function result(ports: Observation[], protocol: "tcp" | "udp" | "both" = "udp"): ApiScanResult {
+  return {
+    scan_id: "scan-udp-test",
+    configuration: { targets: ["127.0.0.1"], protocol },
+    state: "COMPLETED",
+    started_at: "2026-12-03T00:00:00Z",
+    completed_at: "2026-12-03T00:00:05Z",
+    ports,
+    progress: {
+      scan_id: "scan-udp-test",
+      state: "COMPLETED",
+      hosts_discovered: 1,
+      hosts_completed: 1,
+      ports_completed: ports.length,
+      total_ports: ports.length,
+      percent_complete: 100,
+      current_host: null,
+      current_port: null,
+      elapsed_seconds: 5,
+      cancellation_requested: false,
+    },
+  };
+}
+
+describe("mapApiResultToScanRecord UDP observations", () => {
+  it("maps an open UDP port to a finding", () => {
+    const scan = mapApiResultToScanRecord(result([observation()]));
+    expect(scan.config.protocol).toBe("udp");
+    expect(scan.vulnerabilities).toHaveLength(1);
+    expect(scan.vulnerabilities[0]).toMatchObject({
+      id: "127.0.0.1-53-udp",
+      protocol: "udp",
+      state: "open",
+      port: 53,
+    });
+    expect(scan.portChecks).toEqual([]);
+    expect(scan.totalFindings).toBe(1);
+    expect(scan.severityCounts.unclassified).toBe(1);
+  });
+
+  it("keeps open|filtered out of findings and preserves the observation reason", () => {
+    const scan = mapApiResultToScanRecord(result([
+      observation({ state: "open|filtered", state_reason: "no_response" }),
+    ]));
+    expect(scan.vulnerabilities).toEqual([]);
+    expect(scan.portChecks).toEqual([{
+      host: "127.0.0.1",
+      port: 53,
+      protocol: "udp",
+      state: "open|filtered",
+      state_reason: "no_response",
+      serviceHint: "domain",
+    }]);
+    expect(scan.totalFindings).toBe(0);
+    expect(Object.values(scan.severityCounts).every((count) => count === 0)).toBe(true);
+  });
+
+  it("keeps TCP and UDP findings on the same port distinct", () => {
+    const scan = mapApiResultToScanRecord(result([
+      observation({ protocol: "tcp" }),
+      observation({ protocol: "udp" }),
+    ], "both"));
+    expect(scan.vulnerabilities.map((finding) => finding.id)).toEqual([
+      "127.0.0.1-53-tcp",
+      "127.0.0.1-53-udp",
+    ]);
+    expect(scan.totalFindings).toBe(2);
+    expect(scan.portChecks).toEqual([]);
+  });
+
+  it("keeps closed and unknown TCP observations in port checks for Both", () => {
+    const scan = mapApiResultToScanRecord(result([
+      observation(),
+      observation({ port: 80, protocol: "tcp", state: "closed", state_reason: "connection_refused" }),
+      observation({ port: 443, protocol: "tcp", state: "unknown", state_reason: null, service_hint: null }),
+      observation({ port: 161, state: "open|filtered", state_reason: "no_response" }),
+    ], "both"));
+    expect(scan.vulnerabilities).toHaveLength(1);
+    expect(scan.totalFindings).toBe(1);
+    expect(scan.severityCounts.unclassified).toBe(1);
+    expect(scan.portChecks.map(({ protocol, state }) => ({ protocol, state }))).toEqual([
+      { protocol: "tcp", state: "closed" },
+      { protocol: "tcp", state: "unknown" },
+      { protocol: "udp", state: "open|filtered" },
+    ]);
+    expect(scan.portChecks[1]).toMatchObject({ state_reason: null, serviceHint: null });
+  });
+
+  it("defaults legacy scan configuration to TCP when protocol is absent", () => {
+    const payload = result([]);
+    delete payload.configuration.protocol;
+    expect(mapApiResultToScanRecord(payload).config.protocol).toBe("tcp");
   });
 });

@@ -32,7 +32,7 @@ function demoScan(overrides: Partial<ScanRecord> = {}): ScanRecord {
     totalFindings: 1,
     severityCounts: { critical: 1, high: 0, medium: 0, low: 0, info: 0, unclassified: 0 },
     isDemo: true,
-    config: { target: "10.0.1.0/24", portRange: "1-1024", scanType: "full", scanDepth: "deep" },
+    config: { target: "10.0.1.0/24", portRange: "1-1024", scanType: "full", scanDepth: "deep", protocol: "tcp" },
     vulnerabilities: [
       {
         id: "vuln-1",
@@ -47,6 +47,7 @@ function demoScan(overrides: Partial<ScanRecord> = {}): ScanRecord {
         matches: [],
       },
     ],
+    portChecks: [],
     warnings: [],
     ...overrides,
   };
@@ -61,7 +62,7 @@ function liveScan(overrides: Partial<ScanRecord> = {}): ScanRecord {
     totalFindings: 1,
     severityCounts: { critical: 0, high: 0, medium: 0, low: 0, info: 0, unclassified: 1 },
     isDemo: false,
-    config: { target: "127.0.0.1", portRange: "", scanType: "custom", scanDepth: "standard" },
+    config: { target: "127.0.0.1", portRange: "", scanType: "custom", scanDepth: "standard", protocol: "tcp" },
     vulnerabilities: [
       {
         id: "vuln-live-1",
@@ -76,6 +77,7 @@ function liveScan(overrides: Partial<ScanRecord> = {}): ScanRecord {
         matches: [],
       },
     ],
+    portChecks: [],
     warnings: [],
     ...overrides,
   };
@@ -96,7 +98,7 @@ describe("Dashboard", () => {
 
     renderDashboard();
 
-    expect(await screen.findByText("2")).toBeInTheDocument(); // Total Findings = 1 + 1
+    expect((await screen.findAllByText("2")).length).toBeGreaterThan(0);
     const riskCard = screen.getByText("Overall Risk").closest("div")!.parentElement!;
     expect(within(riskCard).getByText("High")).toBeInTheDocument();
     expect(screen.getByText("Based on 2 scans and 2 total findings.")).toBeInTheDocument();
@@ -202,5 +204,53 @@ describe("Dashboard", () => {
 
     await screen.findByText("Alerts");
     expect(screen.queryByText(/open remediation/)).not.toBeInTheDocument();
+  });
+
+  // TC-SD-10: Verify severity distribution dashboard integration.
+  it("displays the severity distribution using aggregated scan findings", async () => {
+    vi.mocked(historyService.getScanHistory).mockResolvedValue([
+      liveScan(),
+      demoScan(),
+    ]);
+
+    renderDashboard();
+
+    // Wait for the severity distribution chart to render.
+    const chart = await screen.findByRole("img", {
+      name: "Severity distribution chart",
+    });
+
+    // Verify the aggregated total from both scans.
+    expect(within(chart).getByText("2")).toBeInTheDocument();
+
+    // Locate the severity distribution card.
+    const distributionCard = screen
+      .getByRole("heading", { name: "Severity Distribution" })
+      .parentElement!.parentElement!;
+
+    // Define the expected aggregated severity values.
+    const expectedValues = [
+      { label: "Critical", count: 1, percentage: "50.0%" },
+      { label: "High", count: 0, percentage: "0.0%" },
+      { label: "Medium", count: 0, percentage: "0.0%" },
+      { label: "Low", count: 0, percentage: "0.0%" },
+      { label: "Info", count: 0, percentage: "0.0%" },
+      { label: "Unclassified", count: 1, percentage: "50.0%" },
+    ];
+
+    // Verify all aggregated severity counts and percentages.
+    expectedValues.forEach(({ label, count, percentage }) => {
+      const row = within(distributionCard)
+        .getByText(label).parentElement!.parentElement!;
+
+      expect(within(row).getByText(String(count))).toBeInTheDocument();
+      expect(within(row).getByText(percentage)).toBeInTheDocument();
+    });
+
+    // Verify one background circle and two severity segments.
+    expect(chart.querySelectorAll("circle")).toHaveLength(3);
+
+    // Verify that the dashboard requested scan history.
+    expect(historyService.getScanHistory).toHaveBeenCalled();
   });
 });

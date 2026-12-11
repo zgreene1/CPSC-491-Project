@@ -12,7 +12,7 @@ const CIDR_PATTERN = new RegExp(`^${IPV4_OCTET}(\\.${IPV4_OCTET}){3}/(\\d|[1-2]\
 const PORT_RANGE_PATTERN = /^\d{1,5}(-\d{1,5})?$/;
 
 export interface ValidationError {
-  field: "target" | "portRange";
+  field: "target" | "portRange" | "scanType";
   message: string;
 }
 
@@ -30,6 +30,7 @@ export function validateScanConfig(config: ScanConfig): ValidationError[] {
   if (!target) {
     errors.push({ field: "target", message: "Target IP or hostname is required." });
   } else if (
+    target.toLowerCase() !== "localhost" &&
     !IPV4_PATTERN.test(target) &&
     !HOSTNAME_PATTERN.test(target) &&
     !CIDR_PATTERN.test(target)
@@ -38,6 +39,10 @@ export function validateScanConfig(config: ScanConfig): ValidationError[] {
       field: "target",
       message: "Enter a valid IPv4 address, CIDR range, or hostname.",
     });
+  }
+
+  if (config.scanType === "full" && config.protocol !== "tcp") {
+    errors.push({ field: "scanType", message: "Full scans are not supported when UDP is included. Choose Quick or Custom." });
   }
 
   const portRange = config.portRange.trim();
@@ -87,6 +92,8 @@ function buildScanRequestPayload(config: ScanConfig) {
   return {
     targets: [config.target.trim()],
     scan_mode: scanModeMap[config.scanType],
+    protocol: config.protocol,
+    include_non_open: config.protocol === "udp" || config.protocol === "both",
     port_spec: config.scanType === "custom" ? config.portRange.trim() : null,
     timeout_seconds: timeoutByDepth[config.scanDepth],
     discovery_enabled: false,

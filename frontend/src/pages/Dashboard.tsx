@@ -6,6 +6,7 @@ import { EmptyState } from "../components/ui/EmptyState";
 import { ErrorMessage } from "../components/ui/ErrorMessage";
 import { LoadingOverlay } from "../components/ui/LoadingIndicator";
 import { SeverityBadge } from "../components/ui/SeverityBadge";
+import { SeverityDistribution } from "../components/ui/SeverityDistribution";
 import { SourcePill } from "../components/ui/SourcePill";
 import { StatusPill } from "../components/ui/StatusPill";
 import { PageContainer } from "../components/layout/PageContainer";
@@ -103,6 +104,8 @@ export function Dashboard() {
         <StatCard label="Low" value={aggregateCounts.low} accent="low" />
       </div>
 
+      <SeverityDistribution counts={aggregateCounts} />
+
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <Card className="lg:col-span-2">
           <CardHeader>
@@ -191,7 +194,7 @@ export function Dashboard() {
                   )}
                 </div>
                 <span className="font-mono text-xs text-ink-500">
-                  {vuln.host}:{vuln.port}
+                  {vuln.host}:{vuln.port}/{vuln.protocol ?? "tcp"}
                 </span>
               </div>
             ))

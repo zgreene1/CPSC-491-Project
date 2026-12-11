@@ -29,6 +29,7 @@ progress remains in memory and is not resumable after a server restart.
 from __future__ import annotations
 
 import functools
+import html
 import logging
 import os
 import threading
@@ -303,6 +304,74 @@ def cancel_scan(scan_id: str):
         if progress
         else {"scan_id": scan_id, "cancellation_requested": True}
     )
+
+
+_PUBLIC_ENDPOINTS = (
+    "POST /api/auth/login",
+    "POST /api/auth/logout",
+    "GET /api/auth/me",
+    "GET /api/scans",
+    "POST /api/scans",
+    "GET /api/scans/<scan_id>/progress",
+    "GET /api/scans/<scan_id>/results",
+    "POST /api/scans/<scan_id>/cancel",
+)
+
+
+def _health_payload() -> dict:
+    return {
+        "service": "vulnscan-backend",
+        "status": "ok",
+        "auth_required": _require_auth_enabled(),
+        "endpoints": list(_PUBLIC_ENDPOINTS),
+    }
+
+
+@app.get("/api/health")
+def health():
+    """Public liveness check. Exposes no scan data; the /api/scans* routes
+    stay behind require_auth."""
+    return jsonify(_health_payload())
+
+
+@app.get("/")
+def index():
+    """Human-readable status page for anyone who opens the backend URL in a
+    browser. Same information as /api/health, no scan data."""
+    if request.accept_mimetypes.best == "application/json":
+        return jsonify(_health_payload())
+
+    frontend = html.escape(_frontend_origins[0] if _frontend_origins else "")
+    auth_label = "required" if _require_auth_enabled() else "OFF (set REQUIRE_AUTH=true)"
+    rows = "".join(
+        f"<li><code>{html.escape(e)}</code></li>" for e in _PUBLIC_ENDPOINTS
+    )
+    page = f"""<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>VulnScan backend</title>
+<style>
+ body{{font-family:system-ui,sans-serif;background:#0f172a;color:#e2e8f0;margin:0;
+      display:flex;justify-content:center;padding:48px 16px}}
+ main{{max-width:560px;width:100%}}
+ h1{{font-size:1.4rem;margin:0 0 4px}}
+ .ok{{display:inline-block;background:#166534;color:#dcfce7;border-radius:999px;
+      padding:2px 10px;font-size:.85rem;font-weight:600}}
+ .card{{background:#1e293b;border-radius:10px;padding:16px 20px;margin-top:20px}}
+ a{{color:#60a5fa}} code{{color:#cbd5e1}} ul{{padding-left:18px;margin:8px 0 0}}
+ li{{margin:4px 0}} p{{margin:6px 0}}
+</style></head>
+<body><main>
+ <h1>VulnScan backend API</h1>
+ <span class="ok">&#9679; Running</span>
+ <div class="card">
+  <p>This is the API server. Open the app at <a href="{frontend}">{frontend}</a>.</p>
+  <p>Login on API routes: <strong>{auth_label}</strong></p>
+ </div>
+ <div class="card"><strong>Endpoints</strong><ul>{rows}</ul>
+  <p style="margin-top:12px">Machine-readable status: <a href="/api/health">/api/health</a></p>
+ </div>
+</main></body></html>"""
+    return page, 200, {"Content-Type": "text/html; charset=utf-8"}
 
 
 @app.post("/api/auth/login")

@@ -29,7 +29,7 @@ const twoFindingScan: ScanRecord = {
   totalFindings: 2,
   severityCounts: { critical: 1, high: 0, medium: 0, low: 1, info: 0, unclassified: 0 },
   isDemo: true,
-  config: { target: "10.0.1.0/24", portRange: "1-1024", scanType: "full", scanDepth: "deep" },
+  config: { target: "10.0.1.0/24", portRange: "1-1024", scanType: "full", scanDepth: "deep", protocol: "tcp" },
   vulnerabilities: [
     {
       id: "vuln-1",
@@ -56,6 +56,7 @@ const twoFindingScan: ScanRecord = {
       matches: [],
     },
   ],
+  portChecks: [],
   warnings: [],
 };
 
@@ -94,6 +95,45 @@ describe("ScanResults", () => {
 
     expect(await screen.findByText("CVE-2021-44228")).toBeInTheDocument();
     expect(screen.getByText("N/A")).toBeInTheDocument();
+  });
+
+  it("shows non-open UDP observations separately, even with no findings", async () => {
+    vi.mocked(resultsService.getScanResults).mockResolvedValue({
+      ...twoFindingScan,
+      vulnerabilities: [],
+      totalFindings: 0,
+      severityCounts: { critical: 0, high: 0, medium: 0, low: 0, info: 0, unclassified: 0 },
+      portChecks: [{ host: "127.0.0.1", port: 53, protocol: "udp", state: "open|filtered", state_reason: "no_response", serviceHint: "domain" }],
+    });
+    renderScanResults();
+    expect(await screen.findByText("No known vulnerabilities were detected")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Port checks" })).toBeInTheDocument();
+    const row = screen.getByText("open|filtered").closest("tr")!;
+    expect(within(row).getByText("udp")).toBeInTheDocument();
+    expect(within(row).getByText("no_response")).toBeInTheDocument();
+    expect(within(row).getByText("domain")).toBeInTheDocument();
+  });
+
+  it("paginates port checks independently of findings and shows protocol/state", async () => {
+    vi.mocked(resultsService.getScanResults).mockResolvedValue({
+      ...twoFindingScan,
+      vulnerabilities: [{ ...twoFindingScan.vulnerabilities[0], protocol: "udp", state: "open" }, twoFindingScan.vulnerabilities[1]],
+      portChecks: Array.from({ length: 26 }, (_, i) => ({
+        host: "127.0.0.1", port: 2000 + i, protocol: "udp" as const,
+        state: "open|filtered", state_reason: "no_response", serviceHint: null,
+      })),
+    });
+    const user = userEvent.setup();
+    renderScanResults();
+    const finding = (await screen.findByText("CVE-2021-44228")).closest("tr")!;
+    expect(within(finding).getByText("udp")).toBeInTheDocument();
+    expect(within(finding).getByText("open")).toBeInTheDocument();
+    expect(screen.getByText("Showing 1–25 of 26 port checks")).toBeInTheDocument();
+    expect(screen.queryByText("2025")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Next page" }));
+    expect(screen.getByText("Showing 26–26 of 26 port checks")).toBeInTheDocument();
+    expect(screen.getByText("2025")).toBeInTheDocument();
+    expect(screen.getByText("CVE-2021-44228")).toBeInTheDocument();
   });
 
   it("does not show a warning banner when the scan has no warnings", async () => {

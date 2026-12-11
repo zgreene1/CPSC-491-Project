@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { PageContainer } from "../components/layout/PageContainer";
 import { Button } from "../components/ui/Button";
-import { Card, CardBody } from "../components/ui/Card";
+import { Card, CardBody, CardHeader } from "../components/ui/Card";
 import { EmptyState } from "../components/ui/EmptyState";
 import { ErrorMessage } from "../components/ui/ErrorMessage";
 import { LoadingOverlay } from "../components/ui/LoadingIndicator";
@@ -13,7 +13,7 @@ import { VulnerabilityDetailPanel } from "../components/ui/VulnerabilityDetailPa
 import { WarningBanner } from "../components/ui/WarningBanner";
 import * as resultsService from "../services/resultsService";
 import { ScanApiError } from "../services/scanService";
-import type { ScanRecord, Severity, Vulnerability } from "../types/scan";
+import type { PortCheck, ScanRecord, Severity, Vulnerability } from "../types/scan";
 
 const severityRank: Record<Severity, number> = {
   critical: 5,
@@ -47,6 +47,7 @@ export function ScanResults() {
   const [sortDirection, setSortDirection] = useState<SortDirection>("desc");
   const [selected, setSelected] = useState<Vulnerability | null>(null);
   const [page, setPage] = useState(1);
+  const [portCheckPage, setPortCheckPage] = useState(1);
   const [retryKey, setRetryKey] = useState(0);
 
   useEffect(() => {
@@ -132,6 +133,10 @@ export function ScanResults() {
     setPage(1);
   }, [severityFilter, searchQuery, sortKey, sortDirection, scan?.id]);
 
+  useEffect(() => {
+    setPortCheckPage(1);
+  }, [scan]);
+
   const pagedRows = useMemo(
     () => filteredSorted.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE),
     [filteredSorted, page],
@@ -184,11 +189,24 @@ export function ScanResults() {
 
   if (!scan) return null;
 
+  const portChecks = scan.portChecks ?? [];
+  const pagedPortChecks = portChecks.slice((portCheckPage - 1) * PAGE_SIZE, portCheckPage * PAGE_SIZE);
+  const portCheckColumns: Column<PortCheck>[] = [
+    { key: "host", header: "Host", render: (row) => <span className="font-mono text-sm">{row.host}</span> },
+    { key: "port", header: "Port", align: "right", render: (row) => <span className="font-mono text-sm">{row.port}</span> },
+    { key: "protocol", header: "Protocol", render: (row) => row.protocol },
+    { key: "state", header: "State", render: (row) => <span className="font-mono text-sm">{row.state}</span> },
+    { key: "state_reason", header: "Reason", render: (row) => row.state_reason ?? "—" },
+    { key: "serviceHint", header: "Service hint", render: (row) => row.serviceHint ?? "—" },
+  ];
+
   const columns: Column<Vulnerability>[] = [
     { key: "severity", header: "Severity", sortable: true, render: (v) => <SeverityBadge severity={v.severity} /> },
     { key: "cve", header: "CVE", render: (v) => <span className="font-mono text-sm">{v.cve}</span> },
     { key: "host", header: "Host", sortable: true, render: (v) => <span className="font-mono text-sm">{v.host}</span> },
     { key: "port", header: "Port", sortable: true, align: "right", render: (v) => <span className="font-mono text-sm">{v.port}</span> },
+    { key: "protocol", header: "Protocol", render: (v) => v.protocol ?? "tcp" },
+    { key: "state", header: "State", render: (v) => v.state ?? "open" },
     { key: "service", header: "Service", render: (v) => v.service },
     {
       key: "cvss",
@@ -298,6 +316,34 @@ export function ScanResults() {
           <VulnerabilityDetailPanel scanId={scan.id} vulnerability={selected} onClose={() => setSelected(null)} />
         )}
       </div>
+
+      {portChecks.length > 0 && (
+        <Card>
+          <CardHeader>
+            <div>
+              <h2 className="font-[Space_Grotesk] text-base font-semibold text-ink-50">Port checks</h2>
+              <p className="text-xs text-ink-400">
+                Non-open port observations are not included in vulnerability or severity counts.
+              </p>
+            </div>
+          </CardHeader>
+          <Table
+            columns={portCheckColumns}
+            rows={pagedPortChecks}
+            rowKey={(row) => `${row.host}-${row.port}-${row.protocol}`}
+            emptyState={<EmptyState title="No port checks" description="No non-open observations on this page." />}
+          />
+          {portChecks.length > PAGE_SIZE && (
+            <Pagination
+              page={portCheckPage}
+              pageSize={PAGE_SIZE}
+              totalItems={portChecks.length}
+              onPageChange={setPortCheckPage}
+              itemLabel="port checks"
+            />
+          )}
+        </Card>
+      )}
     </PageContainer>
   );
 }

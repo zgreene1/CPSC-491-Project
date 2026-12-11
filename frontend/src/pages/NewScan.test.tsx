@@ -72,6 +72,61 @@ describe("NewScan", () => {
       expect.stringContaining("/api/scans"),
       expect.objectContaining({ method: "POST" }),
     );
+    const [, request] = vi.mocked(globalThis.fetch).mock.calls[0];
+    expect(JSON.parse(request?.body as string)).toMatchObject({
+      protocol: "tcp",
+      include_non_open: false,
+      scan_mode: "common",
+    });
+  });
+
+  for (const protocol of ["udp", "both"] as const) {
+    it(`switches Full to Quick and submits non-open checks for ${protocol}`, async () => {
+      vi.mocked(globalThis.fetch).mockResolvedValueOnce({
+        ok: true,
+        status: 202,
+        json: async () => ({ scan_id: "scan-udp123" }),
+      } as Response);
+      const user = userEvent.setup();
+      renderNewScan();
+
+      const protocolSelect = screen.getByLabelText("Protocol");
+      const scanType = screen.getByLabelText("Scan Type");
+      const full = screen.getByRole("option", { name: /Full/ });
+      expect(protocolSelect).toHaveValue("tcp");
+      expect(full).not.toBeDisabled();
+      await user.selectOptions(scanType, "full");
+      expect(scanType).toHaveValue("full");
+      await user.selectOptions(protocolSelect, protocol);
+      expect(scanType).toHaveValue("quick");
+      expect(full).toBeDisabled();
+      await user.selectOptions(scanType, "full");
+      expect(scanType).toHaveValue("quick");
+      expect(screen.getByText(/12 common UDP ports/)).toBeInTheDocument();
+
+      await user.type(screen.getByLabelText("Target IP / Hostname"), "127.0.0.1");
+      await user.click(screen.getByRole("button", { name: "Start Scan" }));
+      expect(await screen.findByText("Progress page")).toBeInTheDocument();
+      const [, request] = vi.mocked(globalThis.fetch).mock.calls[0];
+      expect(JSON.parse(request?.body as string)).toMatchObject({
+        protocol,
+        include_non_open: true,
+        scan_mode: "common",
+      });
+    });
+  }
+
+  it("allows Custom UDP and restores Full when switching back to TCP", async () => {
+    const user = userEvent.setup();
+    renderNewScan();
+    const protocol = screen.getByLabelText("Protocol");
+    const scanType = screen.getByLabelText("Scan Type");
+    await user.selectOptions(protocol, "udp");
+    await user.selectOptions(scanType, "custom");
+    expect(scanType).toHaveValue("custom");
+    await user.selectOptions(protocol, "tcp");
+    expect(screen.getByRole("option", { name: /Full/ })).not.toBeDisabled();
+    expect(scanType).toHaveValue("custom");
   });
 
   it("does not submit twice when Start Scan is clicked repeatedly before the response arrives", async () => {
