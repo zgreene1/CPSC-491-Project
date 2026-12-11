@@ -62,7 +62,7 @@ export function Sidebar() {
 
       <div className="border-t border-ink-650 px-5 py-4">
         <p className="text-xs text-ink-500">Vulnerability Scanner</p>
-        <p className="text-xs text-ink-600">v0.1.0 — Sprint 1</p>
+        <p className="text-xs text-ink-600">v0.1.0 — Sprint 6</p>
       </div>
     </aside>
   );
