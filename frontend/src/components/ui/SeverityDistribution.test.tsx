@@ -73,4 +73,37 @@ describe("SeverityDistribution", () => {
             expect(within(row).getByText(percentage)).toBeTruthy();
         });
     });
+
+    // TC-SD-05: Verify behavior when no findings exist.
+    it("handles zero total findings correctly", () => {
+        const emptyCounts: Record<Severity, number> = {
+            critical: 0,
+            high: 0,
+            medium: 0,
+            low: 0,
+            info: 0,
+            unclassified: 0,
+        };
+
+        render(<SeverityDistribution counts={emptyCounts} />);
+
+        const chart = screen.getByRole("img", {
+            name: "Severity distribution chart",
+        });
+
+        // Verify the total displayed inside the chart.
+        expect(within(chart).getByText("0")).toBeTruthy();
+
+        // Verify that every severity percentage is zero.
+        expect(screen.getAllByText("0.0%")).toHaveLength(6);
+
+        // Verify the empty-state message.
+        expect(screen.getByText("No findings available.")).toBeTruthy();
+
+        // Verify that only the background circle is rendered.
+        expect(chart.querySelectorAll("circle")).toHaveLength(1);
+
+        // Verify that no invalid calculations appear.
+        expect(screen.queryByText(/NaN|Infinity/)).toBeNull();
+    });
 });
