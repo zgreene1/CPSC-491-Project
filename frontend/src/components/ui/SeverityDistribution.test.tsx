@@ -106,4 +106,51 @@ describe("SeverityDistribution", () => {
         // Verify that no invalid calculations appear.
         expect(screen.queryByText(/NaN|Infinity/)).toBeNull();
     });
+
+    // TC-SD-06: Verify a single severity distribution.
+    it("handles findings belonging to a single severity category", () => {
+        const singleCounts: Record<Severity, number> = {
+            critical: 5,
+            high: 0,
+            medium: 0,
+            low: 0,
+            info: 0,
+            unclassified: 0,
+        };
+
+        render(<SeverityDistribution counts={singleCounts} />);
+
+        const chart = screen.getByRole("img", {
+            name: "Severity distribution chart",
+        });
+
+        // Verify the total finding count.
+        expect(within(chart).getByText("5")).toBeTruthy();
+
+        // Verify the critical severity percentage.
+        const criticalRow =
+            screen.getByText("Critical").parentElement!.parentElement!;
+
+        expect(within(criticalRow).getByText("5")).toBeTruthy();
+        expect(within(criticalRow).getByText("100.0%")).toBeTruthy();
+
+        // Verify the remaining five percentages are zero.
+        expect(screen.getAllByText("0.0%")).toHaveLength(5);
+
+        // Verify one background circle and one severity segment.
+        expect(chart.querySelectorAll("circle")).toHaveLength(2);
+
+        // Verify the severity segment occupies the full circumference.
+        const segment = chart.querySelectorAll("circle")[1];
+        const dashArray = segment
+            .getAttribute("stroke-dasharray")!
+            .split(/\s+/)
+            .map(Number);
+
+        expect(dashArray[0]).toBeCloseTo(2 * Math.PI * 70);
+        expect(dashArray[1]).toBeCloseTo(0);
+
+        // Verify the empty-state message does not appear.
+        expect(screen.queryByText("No findings available.")).toBeNull();
+    });
 });
