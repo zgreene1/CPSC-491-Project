@@ -9,6 +9,7 @@ const baseConfig: ScanConfig = {
   portRange: "1-1024",
   scanType: "quick",
   scanDepth: "standard",
+  protocol: "tcp",
 };
 
 function targetErrors(target: string) {
