@@ -42,3 +42,31 @@ const severityCategories: {
   },
 ];
 
+export function SeverityDistribution({
+    counts,
+}: SeverityDistributionProps) {
+    const total = severityCategories.reduce(
+        (sum, category) => sum + counts[category.severity],
+        0,
+    );
+
+    return (
+        <Card>
+            <CardHeader>
+            <h2 className="text-sm font-semibold">
+                Severity Distribution
+            </h2>
+            </CardHeader>
+
+            <CardBody>
+            <p>Total Findings: {total}</p>
+
+            {severityCategories.map((category) => (
+                <div key={category.severity} className={category.color}>
+                {category.label}: {counts[category.severity]}
+                </div>
+            ))}
+            </CardBody>
+        </Card>
+    );
+}
