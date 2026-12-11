@@ -50,6 +50,34 @@ export function SeverityDistribution({
         0,
     );
 
+    // Define the dimensions of the donut chart.
+    const radius = 70;
+    const circumference = 2 * Math.PI * radius;
+
+    // Track the starting position of each chart segment.
+    let offset = 0;
+
+    // Calculate the size and position of each severity segment.
+    const segments = severityCategories.map((category) => {
+    const count = counts[category.severity];
+
+    const percentage = total > 0 ? count / total : 0;
+
+    const length = percentage * circumference;
+
+    const segment = {
+        ...category,
+        count,
+        percentage,
+        length,
+        offset,
+    };
+
+    offset += length;
+
+    return segment;
+    });
+
     return (
         <Card>
             <CardHeader>
