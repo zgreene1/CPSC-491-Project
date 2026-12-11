@@ -199,4 +199,62 @@ describe("SeverityDistribution", () => {
         expect(chart.querySelector("circle.text-severity-info")).toBeNull();
         expect(chart.querySelector("circle[stroke-dasharray].text-ink-300")).toBeNull();
     });
+
+    // TC-SD-08: Verify dynamic severity data updates.
+    it("updates the severity distribution when counts change", () => {
+        const { rerender } = render(
+            <SeverityDistribution counts={testCounts} />,
+        );
+
+        const chart = screen.getByRole("img", {
+            name: "Severity distribution chart",
+        });
+
+        // Verify the initial total and segment count.
+        expect(within(chart).getByText("10")).toBeTruthy();
+        expect(chart.querySelectorAll("circle")).toHaveLength(6);
+
+        // Simulate updated severity data.
+        const updatedCounts: Record<Severity, number> = {
+            critical: 4,
+            high: 6,
+            medium: 2,
+            low: 0,
+            info: 0,
+            unclassified: 8,
+        };
+
+        rerender(<SeverityDistribution counts={updatedCounts} />);
+
+        // Verify the updated total.
+        expect(within(chart).getByText("20")).toBeTruthy();
+        expect(within(chart).queryByText("10")).toBeNull();
+
+        // Define the expected updated legend values.
+        const expectedValues = [
+            { label: "Critical", count: 4, percentage: "20.0%" },
+            { label: "High", count: 6, percentage: "30.0%" },
+            { label: "Medium", count: 2, percentage: "10.0%" },
+            { label: "Low", count: 0, percentage: "0.0%" },
+            { label: "Info", count: 0, percentage: "0.0%" },
+            { label: "Unclassified", count: 8, percentage: "40.0%" },
+        ];
+
+        // Verify every updated severity count and percentage.
+        expectedValues.forEach(({ label, count, percentage }) => {
+            const row = screen.getByText(label).parentElement!.parentElement!;
+
+            expect(within(row).getByText(String(count))).toBeTruthy();
+            expect(within(row).getByText(percentage)).toBeTruthy();
+        });
+
+        // Verify the updated number of chart segments.
+        expect(chart.querySelectorAll("circle")).toHaveLength(5);
+
+        // Verify segments are added and removed appropriately.
+        expect(chart.querySelector("circle.text-severity-low")).toBeNull();
+        expect(chart.querySelector("circle.text-severity-info")).toBeNull();
+        expect(chart.querySelector("circle[stroke-dasharray].text-ink-300"))
+            .toBeTruthy();
+    });
 });
