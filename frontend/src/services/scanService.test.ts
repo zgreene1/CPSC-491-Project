@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { validateScanConfig } from "./scanService";
+import { describe, expect, it, vi } from "vitest";
+import { startScan, validateScanConfig } from "./scanService";
 import type { ScanConfig } from "../types/scan";
 
 const baseConfig: ScanConfig = {
@@ -7,9 +7,36 @@ const baseConfig: ScanConfig = {
   portRange: "1-1024",
   scanType: "quick",
   scanDepth: "standard",
+  protocol: "tcp",
 };
 
 describe("validateScanConfig", () => {
+  it("allows Full for TCP", () => {
+    expect(validateScanConfig({ ...baseConfig, scanType: "full" })).toEqual([]);
+  });
+
+  for (const protocol of ["udp", "both"] as const) {
+    it(`rejects Full for ${protocol} before submitting`, async () => {
+      const config: ScanConfig = { ...baseConfig, protocol, scanType: "full" };
+      expect(validateScanConfig(config)).toContainEqual({
+        field: "scanType",
+        message: "Full scans are not supported when UDP is included. Choose Quick or Custom.",
+      });
+      const fetchSpy = vi.spyOn(globalThis, "fetch");
+      try {
+        await expect(startScan(config)).rejects.toMatchObject({ kind: "validation" });
+        expect(fetchSpy).not.toHaveBeenCalled();
+      } finally {
+        fetchSpy.mockRestore();
+      }
+    });
+
+    it(`allows Quick and Custom for ${protocol}`, () => {
+      expect(validateScanConfig({ ...baseConfig, protocol, scanType: "quick" })).toEqual([]);
+      expect(validateScanConfig({ ...baseConfig, protocol, scanType: "custom" })).toEqual([]);
+    });
+  }
+
   it("passes for a valid IPv4 target and port range", () => {
     expect(validateScanConfig(baseConfig)).toEqual([]);
   });

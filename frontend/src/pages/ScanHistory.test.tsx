@@ -29,8 +29,9 @@ function scan(overrides: Partial<ScanRecord> = {}): ScanRecord {
     totalFindings: 2,
     severityCounts: { critical: 0, high: 0, medium: 0, low: 0, info: 0, unclassified: 2 },
     isDemo: false,
-    config: { target: "10.0.1.12", portRange: "", scanType: "custom", scanDepth: "standard" },
+    config: { target: "10.0.1.12", portRange: "", scanType: "custom", scanDepth: "standard", protocol: "tcp" },
     vulnerabilities: [],
+    portChecks: [],
     warnings: [],
     ...overrides,
   };

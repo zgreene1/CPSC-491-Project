@@ -26,7 +26,7 @@ function demoScan(overrides: Partial<ScanRecord> = {}): ScanRecord {
     totalFindings: 1,
     severityCounts: { critical: 1, high: 0, medium: 0, low: 0, info: 0, unclassified: 0 },
     isDemo: true,
-    config: { target: "10.0.1.0/24", portRange: "1-1024", scanType: "full", scanDepth: "deep" },
+    config: { target: "10.0.1.0/24", portRange: "1-1024", scanType: "full", scanDepth: "deep", protocol: "tcp" },
     vulnerabilities: [
       {
         id: "vuln-1",
@@ -41,6 +41,7 @@ function demoScan(overrides: Partial<ScanRecord> = {}): ScanRecord {
         matches: [],
       },
     ],
+    portChecks: [],
     warnings: [],
     ...overrides,
   };
@@ -55,7 +56,7 @@ function liveScan(overrides: Partial<ScanRecord> = {}): ScanRecord {
     totalFindings: 1,
     severityCounts: { critical: 0, high: 0, medium: 0, low: 0, info: 0, unclassified: 1 },
     isDemo: false,
-    config: { target: "127.0.0.1", portRange: "", scanType: "custom", scanDepth: "standard" },
+    config: { target: "127.0.0.1", portRange: "", scanType: "custom", scanDepth: "standard", protocol: "tcp" },
     vulnerabilities: [
       {
         id: "vuln-live-1",
@@ -70,6 +71,7 @@ function liveScan(overrides: Partial<ScanRecord> = {}): ScanRecord {
         matches: [{ vulnerabilityId: "CVE-2024-0001", status: "potential", summary: "OpenSSH match", sourceUrl: "https://example.com", confidence: 0.8 }],
       },
     ],
+    portChecks: [],
     warnings: [],
     ...overrides,
   };
