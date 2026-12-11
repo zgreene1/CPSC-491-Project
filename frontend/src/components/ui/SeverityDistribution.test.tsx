@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { SeverityDistribution } from "./SeverityDistribution";
 import type { Severity } from "../../types/scan";
 
@@ -32,5 +32,25 @@ describe("SeverityDistribution", () => {
         expect(screen.getByText("Low")).toBeTruthy();
         expect(screen.getByText("Info")).toBeTruthy();
         expect(screen.getByText("Unclassified")).toBeTruthy();
+    });
+
+    // TC-SD-03: Verify individual severity counts.
+    it("displays the correct count for each severity category", () => {
+        render(<SeverityDistribution counts={testCounts} />);
+
+        const expectedCounts = [
+            { label: "Critical", count: 2 },
+            { label: "High", count: 3 },
+            { label: "Medium", count: 3 },
+            { label: "Low", count: 1 },
+            { label: "Info", count: 1 },
+            { label: "Unclassified", count: 0 },
+        ];
+
+        expectedCounts.forEach(({ label, count }) => {
+            const row = screen.getByText(label).parentElement!.parentElement!;
+
+            expect(within(row).getByText(String(count))).toBeTruthy();
+        });
     });
 });
