@@ -87,13 +87,103 @@ export function SeverityDistribution({
             </CardHeader>
 
             <CardBody>
-            <p>Total Findings: {total}</p>
+            <div className="flex flex-col items-center gap-6 sm:flex-row">
 
-            {severityCategories.map((category) => (
-                <div key={category.severity} className={category.color}>
-                {category.label}: {counts[category.severity]}
+                {/* Severity distribution donut chart */}
+                <svg
+                viewBox="0 0 180 180"
+                className="w-44 shrink-0"
+                role="img"
+                aria-label="Severity distribution chart"
+                >
+                {/* Background circle */}
+                <circle
+                    cx="90"
+                    cy="90"
+                    r={radius}
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="20"
+                    className="text-ink-300 opacity-20"
+                />
+
+                {/* Individual severity segments */}
+                {segments
+                    .filter((segment) => segment.count > 0)
+                    .map((segment) => (
+                    <circle
+                        key={segment.severity}
+                        cx="90"
+                        cy="90"
+                        r={radius}
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="20"
+                        strokeDasharray={
+                        `${segment.length} ${circumference - segment.length}`
+                        }
+                        strokeDashoffset={-segment.offset}
+                        transform="rotate(-90 90 90)"
+                        className={segment.color}
+                    />
+                    ))}
+
+                {/* Total findings in the center */}
+                <text
+                    x="90"
+                    y="87"
+                    textAnchor="middle"
+                    fill="currentColor"
+                    className="text-2xl font-bold"
+                >
+                    {total}
+                </text>
+
+                <text
+                    x="90"
+                    y="104"
+                    textAnchor="middle"
+                    fill="currentColor"
+                    className="text-[10px]"
+                >
+                    Total Findings
+                </text>
+                </svg>
+
+                {/* Severity legend */}
+                <div className="w-full flex-1 space-y-3">
+                {segments.map((segment) => (
+                    <div
+                    key={segment.severity}
+                    className="flex items-center justify-between gap-3 text-sm"
+                    >
+                    <div className="flex items-center gap-2">
+                        <span
+                        className={`h-3 w-3 rounded-sm bg-current ${segment.color}`}
+                        />
+                        <span>{segment.label}</span>
+                    </div>
+
+                    <div className="flex items-center gap-3">
+                        <span className="font-semibold">
+                        {segment.count}
+                        </span>
+
+                        <span className="w-14 text-right">
+                        {(segment.percentage * 100).toFixed(1)}%
+                        </span>
+                    </div>
+                    </div>
+                ))}
                 </div>
-            ))}
+            </div>
+
+            {/* Empty chart message */}
+            {total === 0 && (
+                <p className="mt-4 text-center text-sm">
+                No findings available.
+                </p>
+            )}
             </CardBody>
         </Card>
     );
