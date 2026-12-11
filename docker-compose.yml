@@ -12,6 +12,8 @@ services:
       PORT: 8000
       # Must match the URL the frontend is opened at (CORS).
       FRONTEND_ORIGIN: http://localhost:5174
+      # Enforce bearer-token auth on /api/scans* (off by default in api_server.py).
+      REQUIRE_AUTH: "true"
     volumes:
       # Mount source so scan_history.sqlite3 persists in Backend/ and code edits
       # are picked up on `docker compose restart backend`.
